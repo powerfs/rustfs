@@ -193,9 +193,10 @@ pub fn build_webpki_client_verifier(options: WebPkiClientVerifierOptions) -> io:
             .map_err(|e| Error::other(format!("Invalid client CA cert: {e}")))?;
     }
 
-    let verifier = WebPkiClientVerifier::builder(Arc::new(store))
-        .build()
-        .map_err(|e| Error::other(format!("Build client cert verifier failed: {e}")))?;
+    let verifier =
+        WebPkiClientVerifier::builder_with_provider(Arc::new(store), Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
+            .build()
+            .map_err(|e| Error::other(format!("Build client cert verifier failed: {e}")))?;
 
     Ok(Some(verifier))
 }
