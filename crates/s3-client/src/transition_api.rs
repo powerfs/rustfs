@@ -395,6 +395,9 @@ async fn build_tls_config() -> Result<rustls::ClientConfig, std::io::Error> {
 
     let outbound_tls = crate::runtime_sources::transition_client_outbound_tls_state().await;
     crate::runtime_sources::record_transition_client_tls_generation(outbound_tls.generation.0);
+    let builder = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
+        .with_safe_default_protocol_versions()
+        .map_err(|e| std::io::Error::other(format!("failed to configure TLS protocol versions: {e}")))?;
     let builder = if let Some(root_ca_pem) = outbound_tls.root_ca_pem.as_ref() {
         let mut reader = std::io::BufReader::new(root_ca_pem.as_slice());
         let certs_der = rustls_pki_types::CertificateDer::pem_reader_iter(&mut reader)
@@ -403,9 +406,9 @@ async fn build_tls_config() -> Result<rustls::ClientConfig, std::io::Error> {
 
         let root_store = build_root_store_from_der_list(certs_der.into_iter().map(|cert| cert.to_vec()).collect::<Vec<_>>())
             .ok_or_else(|| std::io::Error::other("published outbound root CA material could not build root store"))?;
-        rustls::ClientConfig::builder().with_root_certificates(root_store)
+        builder.with_root_certificates(root_store)
     } else {
-        rustls::ClientConfig::builder().with_native_roots()?
+        builder.with_native_roots()?
     };
 
     let config = if let Some(identity) = outbound_tls.mtls_identity.as_ref() {
