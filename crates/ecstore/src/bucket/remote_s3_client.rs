@@ -481,7 +481,9 @@ pub(crate) fn validate_remote_endpoint_inner(url: &Url, allow_loopback: bool) ->
 pub(crate) fn build_insecure_aws_s3_http_client() -> SharedHttpClient {
     ensure_rustls_crypto_provider();
 
-    let tls_config = rustls::ClientConfig::builder()
+    let tls_config = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
+        .with_safe_default_protocol_versions()
+        .expect("AWS-LC provider supports safe default protocol versions")
         .dangerous()
         .with_custom_certificate_verifier(Arc::new(AcceptAnyServerCertVerifier))
         .with_no_client_auth();
